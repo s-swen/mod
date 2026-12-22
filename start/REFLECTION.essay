@@ -1,0 +1,9 @@
+Q1
+
+Explain the atomic boundary between a rejected edit and a saved strike.
+Q2
+
+How would a remote checker timeout affect the write contract?
+Q3
+
+How would you make violation tracking durable across service restarts?

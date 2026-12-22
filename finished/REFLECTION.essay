@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": "q1",
+      "title": "Q1",
+      "prompt": {
+        "en": "Explain the atomic boundary between a rejected edit and a saved strike."
+      },
+      "answer": "the create get edit use the same lock, so the read, modify and write sequence is protected and atomic, if an edit fail the input validation, a strike remains the same, if the user is blocked or the check is unavailable, the strike remains the same. if an edit isn't allowed by the checker, the read of the current strike, increment and write happened within the same lock, so concurrent edit doesn't interfere with either other, we will never see a partially editted state."
+    },
+    {
+      "id": "q2",
+      "title": "Q2",
+      "prompt": {
+        "en": "How would a remote checker timeout affect the write contract?"
+      },
+      "answer": "we currently don't catch timeout, and since the checker method is called within the lock, so the our review service will become unavailable for other create and edit, so ideally I would wrap the checker call in a timeout, and have our service throw timeout exception, and don't update the review and strikes. So that we don't hold the lock for too long, this helps with throughput and overall latency. "
+    },
+    {
+      "id": "q3",
+      "title": "Q3",
+      "prompt": {
+        "en": "How would you make violation tracking durable across service restarts?"
+      },
+      "answer": "since our service concurrently lives in one instance, if we spin up multiple instances, they each have their lock, and don't communicate with each other, so I ideally I would move the state to something fast like redis as shared state, and since redis is single threaded, I would ideally use lua script or multi exec to ensure read modify and write is atomic, so that even if the our service is down, the state is safe in redis, I would use redis sentinel with automatic failover with async replication, and consider aof and redis snapshot for persistance. "
+    }
+  ]
+}
