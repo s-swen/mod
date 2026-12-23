@@ -7,7 +7,7 @@
       "prompt": {
         "en": "Explain the atomic boundary between a rejected edit and a saved strike."
       },
-      "answer": "the create get edit use the same lock, so the read, modify and write sequence is protected and atomic, if an edit fail the input validation, a strike remains the same, if the user is blocked or the check is unavailable, the strike remains the same. if an edit isn't allowed by the checker, the read of the current strike, increment and write happened within the same lock, so concurrent edit doesn't interfere with either other, we will never see a partially editted state."
+      "answer": "The strike check and increment happen under the same lock, making the entire operation atomic. When an edit is rejected, we read the current strike count, increment it, and save the new count before releasing the lock.\n\nIf multiple rejected edits arrive concurrently, the lock prevents them from reading and updating the same outdated strike count. Also, the flag check happens under that same lock, so once the third strike is recorded, subsequent requests see that the user is flagged and cannot record additional strikes.\n\nInvalid input, an already-blocked user, or an unavailable checker does not increment the strike count."
     },
     {
       "id": "q2",
@@ -15,7 +15,7 @@
       "prompt": {
         "en": "How would a remote checker timeout affect the write contract?"
       },
-      "answer": "we currently don't catch timeout, and since the checker method is called within the lock, so the our review service will become unavailable for other create and edit, so ideally I would wrap the checker call in a timeout, and have our service throw timeout exception, and don't update the review and strikes. So that we don't hold the lock for too long, this helps with throughput and overall latency. "
+      "answer": "The remote checker runs inside our service's lock, so if it takes too long to respond, it blocks other create and edit operations.\n\nI would add a bounded timeout to prevent the checker from holding the lock indefinitely. If the checker times out, I would map that exception to a `503 checker_unavailable` error and leave the review and strike count unchanged.\n\nI would also use a fail-closed approach rather than allowing writes to bypass moderation when the checker is unavailable. Otherwise, harmful content could be saved without being checked during an outage.\n\nThis gives us predictable failure behaviour and protects the moderation contract, although holding the lock during the remote call still limits write concurrency."
     },
     {
       "id": "q3",
@@ -23,7 +23,7 @@
       "prompt": {
         "en": "How would you make violation tracking durable across service restarts?"
       },
-      "answer": "since our service concurrently lives in one instance, if we spin up multiple instances, they each have their lock, and don't communicate with each other, so I ideally I would move the state to something fast like redis as shared state, and since redis is single threaded, I would ideally use lua script or multi exec to ensure read modify and write is atomic, so that even if the our service is down, the state is safe in redis, I would use redis sentinel with automatic failover with async replication, and consider aof and redis snapshot for persistance. "
+      "answer": "I would move violation tracking into shared Redis so multiple service instances can access the same state. I would use a Lua script to atomically check the operation ID, increment the strike count, and record the processed operation. This prevents concurrent requests and transport retries from counting the same violation twice. I would also persist the flag transition when the user reaches the threshold, using a durable database or an event log, so the flag isn't lost after a restart. Redis AOF and snapshots would provide additional persistence, while replication and failover would improve availability."
     }
   ]
 }
