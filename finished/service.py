@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from _thread import RLock as RLockType
 from collections.abc import Callable
 from copy import deepcopy
 from threading import RLock
@@ -26,7 +27,7 @@ class ReviewService:
         self._reviews: dict[int, Review] = {}
         self._strikes: dict[str, int] = {}
         self._next_id: int = 1
-        self._lock: RLock = RLock()
+        self._lock: RLockType = RLock()
 
     def user_state(self, user: str) -> UserState:
         if not isinstance(user, str) or not user.strip():
